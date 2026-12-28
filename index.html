@@ -99,7 +99,7 @@ c.onclick=e=>{if(over)return;const[gx,gy]=S.hover;const t=S.towers.find(t=>t.gx=
   else if(TYPES[t.k].stop){}else{const cost=Math.floor(TYPES[t.k].cost*0.8*t.lv);if(S.gold>=cost&&t.lv<4){S.gold-=cost;t.spent+=cost;t.lv++}}
   ui();return}
  if(isPath(gx,gy)||gx<0||gx>=20||gy<0||gy>=12)return;
- const d=TYPES[sel];if(S.gold<d.cost)return;S.gold-=d.cost;
+ const d=TYPES[sel];if(d.rar==='UR'&&S.towers.some(t=>TYPES[t.k].rar==='UR')){S.msg=1.5;return}if(S.gold<d.cost)return;S.gold-=d.cost;
  S.towers.push({k:sel,gx,gy,x:gx*T+T/2,y:gy*T+T/2,cd:0,lv:1,spent:d.cost});ui()};
 function stats(t){const d=TYPES[t.k],m=1+(t.lv-1)*0.6;return{range:d.range*(1+(t.lv-1)*0.1),dmg:d.dmg*m*(1+Math.min(0.2,0.1*lb(t.k))),rate:d.rate*(1-(t.lv-1)*0.1)}}
 function update(dt){
@@ -140,6 +140,7 @@ function draw(){
   const ok=!t&&!isPath(gx,gy)&&gx>=0&&gx<20&&gy>=0&&gy<12;const x=gx*T+T/2,y=gy*T+T/2;
   const r=t?stats(t).range:TYPES[sel].range;g.strokeStyle=ok||t?'#fff':'#f55';g.lineWidth=1;g.beginPath();g.arc(x,y,r,0,7);g.stroke();
   g.fillStyle=ok?'rgba(255,255,255,.2)':'rgba(255,0,0,.2)';g.fillRect(gx*T,gy*T,T,T)}
+ if(S.msg>0){S.msg-=1/60;g.fillStyle='#ff9ad8';g.font='20px sans-serif';g.textAlign='center';g.fillText('URは1体しか置けません',400,70)}
  if(S.freeze>0){g.fillStyle='rgba(120,80,255,.22)';g.fillRect(0,0,800,480);g.fillStyle='#fff';g.font='28px sans-serif';g.textAlign='center';g.fillText('⏸ TIME STOP',400,40)}
  if(over){g.fillStyle='rgba(0,0,0,.7)';g.fillRect(0,0,800,480);g.fillStyle='#fff';g.font='40px sans-serif';g.textAlign='center';g.fillText(won?'🎉 CLEAR! 💎+100':`GAME OVER  (Wave ${S.wave})`,400,230);g.font='18px sans-serif';g.fillText('「次のウェーブ」ボタンでリトライ',400,270)}}
 reset();
