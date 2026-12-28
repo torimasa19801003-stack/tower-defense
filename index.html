@@ -20,7 +20,7 @@ canvas{background:#3a5a3a;border:2px solid #000;cursor:crosshair}
  <button class="d" data-d="hard">むずかしい<small>ライフ10 / 資金100 / 敵が強く速い</small></button></div>
 <div id="gacha"><h1>🎰 ガチャ</h1><div>💎 <b class="gems"></b>　<small>ゲーム内通貨のみ・ウェーブクリアで獲得（ボスWaveはボーナス）</small></div>
  <div><button id="pull1">1回 💎100</button> <button id="pull10">10回 💎900（R以上1体確定）</button></div>
- <div id="result"></div><h3>図鑑（所持キャラは設置可能・重複で攻撃力+10%）</h3><div id="book"></div>
+ <div id="result"></div><h3>図鑑（所持キャラは設置可能・重複で攻撃力+10%、上限+20%）</h3><div id="book"></div>
  <button id="gachaClose">ロビーへ戻る</button></div>
 <div id="hud">
  <span>❤ <b id="lives">20</b></span><span>💰 <b id="gold">150</b></span><span>Wave <b id="wave">0</b></span>
@@ -82,7 +82,7 @@ document.querySelectorAll("#lobby .d[data-d]").forEach(b=>b.onclick=()=>{D=DIFFS
 lobbyBtn.onclick=()=>{lobby.style.display="flex"};
 function rollOne(min){let r=Math.random(),rar='N',a=0;for(const[k,p]of RATE){a+=p;if(r<a){rar=k;break}}
  if(min==='R'&&rar==='N')rar='R';const pool=CHARS.filter(c=>c.rar===rar);return pool[Math.floor(Math.random()*pool.length)]}
-function card(c,n){return `<span class="card${n?'':' no'}" style="border-color:${RC[c.rar]}"><span class="e">${n?c.emoji:'❔'}</span>${n?c.name:'???'}<br><b style="color:${RC[c.rar]}">${c.rar}</b>${n>1?' +'+(n-1):''}</span>`}
+function card(c,n){return `<span class="card${n?'':' no'}" style="border-color:${RC[c.rar]}"><span class="e">${n?c.emoji:'❔'}</span>${n?c.name:'???'}<br><b style="color:${RC[c.rar]}">${c.rar}</b>${n>1?' +'+Math.min(n-1,2)*10+'%'+(n>2?' MAX':''):''}</span>`}
 function book(){document.getElementById('book').innerHTML=CHARS.map(c=>card(c,save.owned[c.id]||0)).join('')}
 function pull(n){const cost=n===10?900:100;if(save.gems<cost){result.textContent='💎が足りません';return}
  save.gems-=cost;const got=[];for(let i=0;i<n;i++){let c=rollOne(n===10&&i===9&&!got.some(x=>x.rar!=='N')?'R':null);got.push(c);save.owned[c.id]=(save.owned[c.id]||0)+1}
@@ -99,7 +99,7 @@ c.onclick=e=>{if(over)return;const[gx,gy]=S.hover;const t=S.towers.find(t=>t.gx=
  if(isPath(gx,gy)||gx<0||gx>=20||gy<0||gy>=12)return;
  const d=TYPES[sel];if(S.gold<d.cost)return;S.gold-=d.cost;
  S.towers.push({k:sel,gx,gy,x:gx*T+T/2,y:gy*T+T/2,cd:0,lv:1,spent:d.cost});ui()};
-function stats(t){const d=TYPES[t.k],m=1+(t.lv-1)*0.6;return{range:d.range*(1+(t.lv-1)*0.1),dmg:d.dmg*m*(1+0.1*lb(t.k)),rate:d.rate*(1-(t.lv-1)*0.1)}}
+function stats(t){const d=TYPES[t.k],m=1+(t.lv-1)*0.6;return{range:d.range*(1+(t.lv-1)*0.1),dmg:d.dmg*m*(1+Math.min(0.2,0.1*lb(t.k))),rate:d.rate*(1-(t.lv-1)*0.1)}}
 function update(dt){
  if(S.queue.length){S.spawnT-=dt;if(S.spawnT<=0){const e=S.queue.shift();Object.assign(e,{x:path[0][0],y:path[0][1],seg:1,maxhp:e.hp,slow:0});S.enemies.push(e);S.spawnT=0.7}}
  for(const e of S.enemies){e.slow=Math.max(0,e.slow-dt);let mv=e.speed*(e.slow>0?0.5:1)*dt;
