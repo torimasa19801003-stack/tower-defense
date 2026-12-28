@@ -8,12 +8,20 @@ button.sel{border-color:#ffd54a;background:#3b4570}
 canvas{background:#3a5a3a;border:2px solid #000;cursor:crosshair}
 #lobby{position:fixed;inset:0;background:rgba(15,18,28,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:9}
 #lobby h1{margin:0;font-size:42px}#lobby .d{width:300px;padding:12px;font-size:18px;text-align:left}#lobby small{display:block;font-size:12px;color:#9ab}
+#gacha{position:fixed;inset:0;background:rgba(15,18,28,.98);display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:10;overflow:auto}
+#gacha h1,#gacha h3{margin:0}.card{display:inline-block;width:84px;margin:3px;padding:6px 2px;border:2px solid;border-radius:8px;background:#232a3f;font-size:12px}
+.card .e{font-size:28px;display:block}.card.no{opacity:.35;filter:grayscale(1)}
 #info{height:22px;font-size:14px;color:#bcd}
 </style></head><body>
 <div id="lobby"><h1>🏰 タワーディフェンス</h1><p>難易度を選んでスタート</p>
  <button class="d" data-d="easy">かんたん<small>ライフ30 / 資金250 / 敵が弱い</small></button>
  <button class="d" data-d="normal">ふつう<small>ライフ20 / 資金150 / 標準</small></button>
+ <button id="gachaOpen" class="d" style="text-align:center">🎰 ガチャ / キャラ図鑑 <small>💎 <span class="gems"></span></small></button>
  <button class="d" data-d="hard">むずかしい<small>ライフ10 / 資金100 / 敵が強く速い</small></button></div>
+<div id="gacha"><h1>🎰 ガチャ</h1><div>💎 <b class="gems"></b>　<small>ゲーム内通貨のみ・ウェーブクリアで獲得（ボスWaveはボーナス）</small></div>
+ <div><button id="pull1">1回 💎100</button> <button id="pull10">10回 💎900（R以上1体確定）</button></div>
+ <div id="result"></div><h3>図鑑（所持キャラは設置可能・重複で攻撃力+10%）</h3><div id="book"></div>
+ <button id="gachaClose">ロビーへ戻る</button></div>
 <div id="hud">
  <span>❤ <b id="lives">20</b></span><span>💰 <b id="gold">150</b></span><span>Wave <b id="wave">0</b></span>
  <span id="shop"></span>
@@ -37,15 +45,51 @@ let S,sel='arrow',speed=1,over=false;
 function reset(){S={lives:D.lives,gold:D.gold,wave:0,enemies:[],towers:[],bullets:[],queue:[],spawnT:0,fx:[],hover:null,pick:null};over=false;ui()}
 function ui(){lives.textContent=S.lives;gold.textContent=S.gold;wave.textContent=S.wave}
 const shop=document.getElementById('shop');
-for(const k in TYPES){const b=document.createElement('button');b.textContent=`${TYPES[k].name} ${TYPES[k].cost}`;b.onclick=()=>{sel=k;S.pick=null;mark()};b.dataset.k=k;shop.append(b)}
+const CHARS=[
+ {id:'c_sword',name:'見習い剣士',emoji:'⚔️',rar:'N',cost:40,range:100,rate:0.45,dmg:9},
+ {id:'c_hunter',name:'狩人',emoji:'🏹',rar:'N',cost:60,range:150,rate:0.5,dmg:10},
+ {id:'c_monk',name:'修行僧',emoji:'🧘',rar:'N',cost:55,range:105,rate:0.55,dmg:8,slow:0.5},
+ {id:'c_mage',name:'魔法使い',emoji:'🧙',rar:'R',cost:90,range:120,rate:0.9,dmg:22,splash:40},
+ {id:'c_fairy',name:'氷の妖精',emoji:'🧚',rar:'R',cost:80,range:115,rate:0.6,dmg:7,slow:0.5},
+ {id:'c_ninja',name:'忍者',emoji:'🥷',rar:'R',cost:85,range:110,rate:0.22,dmg:7},
+ {id:'c_thunder',name:'雷神',emoji:'⚡',rar:'SR',cost:140,range:140,rate:0.7,dmg:40,splash:60},
+ {id:'c_dragon',name:'竜騎士',emoji:'🐉',rar:'SR',cost:160,range:130,rate:0.45,dmg:35},
+ {id:'c_star',name:'星の姫',emoji:'🌟',rar:'SSR',cost:200,range:180,rate:0.3,dmg:50,splash:50},
+ {id:'c_demon',name:'魔王',emoji:'😈',rar:'SSR',cost:220,range:160,rate:0.6,dmg:90,splash:80,slow:0.5}];
+const RC={N:'#9aa4b5',R:'#4aa3ff',SR:'#b06aff',SSR:'#ffc83a'};
+const RATE=[['SSR',0.02],['SR',0.08],['R',0.25],['N',0.65]];
+CHARS.forEach(c=>{c.color=RC[c.rar];c.name2=c.name});
+let save={gems:500,owned:{}};
+try{Object.assign(save,JSON.parse(localStorage.getItem('td_save')||'{}'))}catch(e){}
+const persist=()=>{try{localStorage.setItem('td_save',JSON.stringify(save))}catch(e){}};
+const lb=k=>Math.max(0,(save.owned[k]||1)-1);
+function addGems(n){save.gems+=n;persist();gemsUI()}
+function gemsUI(){document.querySelectorAll('.gems').forEach(e=>e.textContent=save.gems)}
+function buildShop(){shop.innerHTML='';
+ const keys=['arrow','cannon','frost',...CHARS.filter(c=>save.owned[c.id]).map(c=>c.id)];
+ for(const k of keys){if(!TYPES[k])continue;const d=TYPES[k];const b=document.createElement('button');
+  b.textContent=`${d.emoji||''}${d.name} ${d.cost}`;if(d.rar)b.style.borderColor=RC[d.rar];
+  b.onclick=()=>{sel=k;S.pick=null;mark()};b.dataset.k=k;shop.append(b)}
+ if(!TYPES[sel])sel='arrow';mark()}
+CHARS.forEach(c=>TYPES[c.id]=c);
 function mark(){[...shop.children].forEach(b=>b.classList.toggle('sel',b.dataset.k===sel))}
-mark();
+buildShop();gemsUI();
 next.onclick=()=>{if(over){reset();return}if(S.queue.length||S.enemies.length)return;S.wave++;
  const n=6+S.wave*3;for(let i=0;i<n;i++){const boss=S.wave%5===0&&i===n-1;
  S.queue.push({hp:(20+S.wave*S.wave*3)*(boss?8:1)*D.hp,speed:(boss?35:50+Math.min(S.wave*3,40))*D.spd,r:boss?16:10,reward:Math.round((boss?60:8+S.wave)*D.reward),boss})}
  S.spawnT=0;ui()};
-document.querySelectorAll("#lobby .d").forEach(b=>b.onclick=()=>{D=DIFFS[b.dataset.d];reset();lobby.style.display="none"});
+document.querySelectorAll("#lobby .d[data-d]").forEach(b=>b.onclick=()=>{D=DIFFS[b.dataset.d];reset();lobby.style.display="none"});
 lobbyBtn.onclick=()=>{lobby.style.display="flex"};
+function rollOne(min){let r=Math.random(),rar='N',a=0;for(const[k,p]of RATE){a+=p;if(r<a){rar=k;break}}
+ if(min==='R'&&rar==='N')rar='R';const pool=CHARS.filter(c=>c.rar===rar);return pool[Math.floor(Math.random()*pool.length)]}
+function card(c,n){return `<span class="card${n?'':' no'}" style="border-color:${RC[c.rar]}"><span class="e">${n?c.emoji:'❔'}</span>${n?c.name:'???'}<br><b style="color:${RC[c.rar]}">${c.rar}</b>${n>1?' +'+(n-1):''}</span>`}
+function book(){document.getElementById('book').innerHTML=CHARS.map(c=>card(c,save.owned[c.id]||0)).join('')}
+function pull(n){const cost=n===10?900:100;if(save.gems<cost){result.textContent='💎が足りません';return}
+ save.gems-=cost;const got=[];for(let i=0;i<n;i++){let c=rollOne(n===10&&i===9&&!got.some(x=>x.rar!=='N')?'R':null);got.push(c);save.owned[c.id]=(save.owned[c.id]||0)+1}
+ persist();gemsUI();result.innerHTML=got.map(c=>card(c,save.owned[c.id])).join('');book();buildShop()}
+gachaOpen.onclick=()=>{result.innerHTML='';book();gemsUI();gacha.style.display='flex'};
+gachaClose.onclick=()=>{gacha.style.display='none'};
+pull1.onclick=()=>pull(1);pull10.onclick=()=>pull(10);
 speed_=document.getElementById('speed');speed_.onclick=()=>{speed=speed%3+1;speed_.textContent='速度 x'+speed};
 c.onmousemove=e=>{const r=c.getBoundingClientRect();S.hover=[Math.floor((e.clientX-r.left)/T),Math.floor((e.clientY-r.top)/T)]};
 c.onclick=e=>{if(over)return;const[gx,gy]=S.hover;const t=S.towers.find(t=>t.gx===gx&&t.gy===gy);
@@ -55,7 +99,7 @@ c.onclick=e=>{if(over)return;const[gx,gy]=S.hover;const t=S.towers.find(t=>t.gx=
  if(isPath(gx,gy)||gx<0||gx>=20||gy<0||gy>=12)return;
  const d=TYPES[sel];if(S.gold<d.cost)return;S.gold-=d.cost;
  S.towers.push({k:sel,gx,gy,x:gx*T+T/2,y:gy*T+T/2,cd:0,lv:1,spent:d.cost});ui()};
-function stats(t){const d=TYPES[t.k],m=1+(t.lv-1)*0.6;return{range:d.range*(1+(t.lv-1)*0.1),dmg:d.dmg*m,rate:d.rate*(1-(t.lv-1)*0.1)}}
+function stats(t){const d=TYPES[t.k],m=1+(t.lv-1)*0.6;return{range:d.range*(1+(t.lv-1)*0.1),dmg:d.dmg*m*(1+0.1*lb(t.k)),rate:d.rate*(1-(t.lv-1)*0.1)}}
 function update(dt){
  if(S.queue.length){S.spawnT-=dt;if(S.spawnT<=0){const e=S.queue.shift();Object.assign(e,{x:path[0][0],y:path[0][1],seg:1,maxhp:e.hp,slow:0});S.enemies.push(e);S.spawnT=0.7}}
  for(const e of S.enemies){e.slow=Math.max(0,e.slow-dt);let mv=e.speed*(e.slow>0?0.5:1)*dt;
@@ -73,13 +117,14 @@ function update(dt){
   else{b.x+=dx/d*mv;b.y+=dy/d*mv}}
  S.enemies=S.enemies.filter(e=>!e.dead);S.bullets=S.bullets.filter(b=>!b.done);
  for(const f of S.fx)f.t-=dt;S.fx=S.fx.filter(f=>f.t>0);
- if(!S.queue.length&&!S.enemies.length&&S.wave>0&&!S.cleared){S.cleared=1;S.gold+=20+S.wave*5;ui()}
+ if(!S.queue.length&&!S.enemies.length&&S.wave>0&&!S.cleared){S.cleared=1;S.gold+=20+S.wave*5;addGems(10+(S.wave%5===0?40:0));ui()}
  if(S.queue.length)S.cleared=0}
 function draw(){
  g.clearRect(0,0,800,480);
  g.strokeStyle='rgba(0,0,0,.12)';for(let i=0;i<=20;i++){g.beginPath();g.moveTo(i*T,0);g.lineTo(i*T,480);g.stroke()}for(let j=0;j<=12;j++){g.beginPath();g.moveTo(0,j*T);g.lineTo(800,j*T);g.stroke()}
  g.lineCap='round';g.lineJoin='round';g.strokeStyle='#b89a6a';g.lineWidth=T;g.beginPath();path.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.stroke();
  for(const t of S.towers){const d=TYPES[t.k];g.fillStyle='#333';g.fillRect(t.gx*T+4,t.gy*T+4,T-8,T-8);g.fillStyle=d.color;g.beginPath();g.arc(t.x,t.y,11,0,7);g.fill();
+  if(d.emoji){g.font='20px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(d.emoji,t.x,t.y+1);g.textBaseline='alphabetic'}
   g.fillStyle='#fff';g.font='11px sans-serif';g.textAlign='center';g.fillText('★'.repeat(t.lv),t.x,t.y+T/2-2)}
  for(const e of S.enemies){g.fillStyle=e.boss?'#7a2a8a':e.slow>0?'#7aa0ff':'#c33';g.beginPath();g.arc(e.x,e.y,e.r,0,7);g.fill();
   g.fillStyle='#000';g.fillRect(e.x-12,e.y-e.r-7,24,4);g.fillStyle='#4f4';g.fillRect(e.x-12,e.y-e.r-7,24*e.hp/e.maxhp,4)}
