@@ -6,12 +6,18 @@ body{margin:0;background:#1b1f2a;color:#eee;font-family:sans-serif;text-align:ce
 button{background:#2d3550;color:#eee;border:2px solid #44507a;border-radius:6px;padding:6px 10px;cursor:pointer}
 button.sel{border-color:#ffd54a;background:#3b4570}
 canvas{background:#3a5a3a;border:2px solid #000;cursor:crosshair}
+#lobby{position:fixed;inset:0;background:rgba(15,18,28,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:9}
+#lobby h1{margin:0;font-size:42px}#lobby .d{width:300px;padding:12px;font-size:18px;text-align:left}#lobby small{display:block;font-size:12px;color:#9ab}
 #info{height:22px;font-size:14px;color:#bcd}
 </style></head><body>
+<div id="lobby"><h1>🏰 タワーディフェンス</h1><p>難易度を選んでスタート</p>
+ <button class="d" data-d="easy">かんたん<small>ライフ30 / 資金250 / 敵が弱い</small></button>
+ <button class="d" data-d="normal">ふつう<small>ライフ20 / 資金150 / 標準</small></button>
+ <button class="d" data-d="hard">むずかしい<small>ライフ10 / 資金100 / 敵が強く速い</small></button></div>
 <div id="hud">
  <span>❤ <b id="lives">20</b></span><span>💰 <b id="gold">150</b></span><span>Wave <b id="wave">0</b></span>
  <span id="shop"></span>
- <button id="next">次のウェーブ</button><button id="speed">速度 x1</button>
+ <button id="lobbyBtn">ロビーへ</button><button id="next">次のウェーブ</button><button id="speed">速度 x1</button>
 </div>
 <canvas id="c" width="800" height="480"></canvas>
 <div id="info">タワーを選んで草地をクリックで設置。設置済みタワーをクリックでアップグレード（Shiftで売却）。</div>
@@ -25,8 +31,10 @@ const TYPES={
  arrow:{name:'アロー',cost:50,range:120,rate:0.4,dmg:8,color:'#e8d27a'},
  cannon:{name:'キャノン',cost:100,range:110,rate:1.2,dmg:30,splash:55,color:'#d86a4a'},
  frost:{name:'フロスト',cost:75,range:100,rate:0.8,dmg:4,slow:0.5,color:'#6ad0e8'}};
+const DIFFS={easy:{lives:30,gold:250,hp:0.7,spd:0.9,reward:1.2},normal:{lives:20,gold:150,hp:1,spd:1,reward:1},hard:{lives:10,gold:100,hp:1.5,spd:1.15,reward:0.9}};
+let D=DIFFS.normal;
 let S,sel='arrow',speed=1,over=false;
-function reset(){S={lives:20,gold:150,wave:0,enemies:[],towers:[],bullets:[],queue:[],spawnT:0,fx:[],hover:null,pick:null};over=false;ui()}
+function reset(){S={lives:D.lives,gold:D.gold,wave:0,enemies:[],towers:[],bullets:[],queue:[],spawnT:0,fx:[],hover:null,pick:null};over=false;ui()}
 function ui(){lives.textContent=S.lives;gold.textContent=S.gold;wave.textContent=S.wave}
 const shop=document.getElementById('shop');
 for(const k in TYPES){const b=document.createElement('button');b.textContent=`${TYPES[k].name} ${TYPES[k].cost}`;b.onclick=()=>{sel=k;S.pick=null;mark()};b.dataset.k=k;shop.append(b)}
@@ -34,8 +42,10 @@ function mark(){[...shop.children].forEach(b=>b.classList.toggle('sel',b.dataset
 mark();
 next.onclick=()=>{if(over){reset();return}if(S.queue.length||S.enemies.length)return;S.wave++;
  const n=6+S.wave*3;for(let i=0;i<n;i++){const boss=S.wave%5===0&&i===n-1;
- S.queue.push({hp:(20+S.wave*S.wave*3)*(boss?8:1),speed:(boss?35:50+Math.min(S.wave*3,40)),r:boss?16:10,reward:boss?60:8+S.wave,boss})}
+ S.queue.push({hp:(20+S.wave*S.wave*3)*(boss?8:1)*D.hp,speed:(boss?35:50+Math.min(S.wave*3,40))*D.spd,r:boss?16:10,reward:Math.round((boss?60:8+S.wave)*D.reward),boss})}
  S.spawnT=0;ui()};
+document.querySelectorAll("#lobby .d").forEach(b=>b.onclick=()=>{D=DIFFS[b.dataset.d];reset();lobby.style.display="none"});
+lobbyBtn.onclick=()=>{lobby.style.display="flex"};
 speed_=document.getElementById('speed');speed_.onclick=()=>{speed=speed%3+1;speed_.textContent='速度 x'+speed};
 c.onmousemove=e=>{const r=c.getBoundingClientRect();S.hover=[Math.floor((e.clientX-r.left)/T),Math.floor((e.clientY-r.top)/T)]};
 c.onclick=e=>{if(over)return;const[gx,gy]=S.hover;const t=S.towers.find(t=>t.gx===gx&&t.gy===gy);
