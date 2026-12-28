@@ -39,11 +39,11 @@ const TYPES={
  arrow:{name:'アロー',cost:50,range:120,rate:0.4,dmg:8,color:'#e8d27a'},
  cannon:{name:'キャノン',cost:100,range:110,rate:1.2,dmg:30,splash:55,color:'#d86a4a'},
  frost:{name:'フロスト',cost:75,range:100,rate:0.8,dmg:4,slow:0.5,color:'#6ad0e8'}};
-const DIFFS={easy:{lives:30,gold:250,hp:0.7,spd:0.9,reward:1.2},normal:{lives:20,gold:150,hp:1,spd:1,reward:1},hard:{lives:10,gold:100,hp:1.5,spd:1.15,reward:0.9}};
+const DIFFS={easy:{waves:5,lives:30,gold:250,hp:0.7,spd:0.9,reward:1.2},normal:{waves:10,lives:20,gold:150,hp:1,spd:1,reward:1},hard:{waves:20,lives:10,gold:100,hp:1.5,spd:1.15,reward:0.9}};
 let D=DIFFS.normal;
-let S,sel='arrow',speed=1,over=false;
-function reset(){S={lives:D.lives,gold:D.gold,wave:0,enemies:[],towers:[],bullets:[],queue:[],spawnT:0,fx:[],hover:null,pick:null};over=false;ui()}
-function ui(){lives.textContent=S.lives;gold.textContent=S.gold;wave.textContent=S.wave}
+let S,sel='arrow',speed=1,over=false,won=false;
+function reset(){won=false;S={lives:D.lives,gold:D.gold,wave:0,enemies:[],towers:[],bullets:[],queue:[],spawnT:0,fx:[],hover:null,pick:null};over=false;ui()}
+function ui(){lives.textContent=S.lives;gold.textContent=S.gold;wave.textContent=S.wave+"/"+D.waves}
 const shop=document.getElementById('shop');
 const CHARS=[
  {id:'c_sword',name:'見習い剣士',emoji:'⚔️',rar:'N',cost:40,range:100,rate:0.45,dmg:9},
@@ -74,7 +74,7 @@ function buildShop(){shop.innerHTML='';
 CHARS.forEach(c=>TYPES[c.id]=c);
 function mark(){[...shop.children].forEach(b=>b.classList.toggle('sel',b.dataset.k===sel))}
 buildShop();gemsUI();
-next.onclick=()=>{if(over){reset();return}if(S.queue.length||S.enemies.length)return;S.wave++;
+next.onclick=()=>{if(over){reset();return}if(S.wave>=D.waves)return;if(S.queue.length||S.enemies.length)return;S.wave++;
  const n=6+S.wave*3;for(let i=0;i<n;i++){const boss=S.wave%5===0&&i===n-1;
  S.queue.push({hp:(20+S.wave*S.wave*3)*(boss?8:1)*D.hp,speed:(boss?35:50+Math.min(S.wave*3,40))*D.spd,r:boss?16:10,reward:Math.round((boss?60:8+S.wave)*D.reward),boss})}
  S.spawnT=0;ui()};
@@ -117,7 +117,7 @@ function update(dt){
   else{b.x+=dx/d*mv;b.y+=dy/d*mv}}
  S.enemies=S.enemies.filter(e=>!e.dead);S.bullets=S.bullets.filter(b=>!b.done);
  for(const f of S.fx)f.t-=dt;S.fx=S.fx.filter(f=>f.t>0);
- if(!S.queue.length&&!S.enemies.length&&S.wave>0&&!S.cleared){S.cleared=1;S.gold+=20+S.wave*5;addGems(10+(S.wave%5===0?40:0));ui()}
+ if(!S.queue.length&&!S.enemies.length&&S.wave>0&&!S.cleared){S.cleared=1;S.gold+=20+S.wave*5;addGems(10+(S.wave%5===0?40:0));if(S.wave>=D.waves){won=true;over=true;addGems(100)}ui()}
  if(S.queue.length)S.cleared=0}
 function draw(){
  g.clearRect(0,0,800,480);
@@ -134,7 +134,7 @@ function draw(){
   const ok=!t&&!isPath(gx,gy)&&gx>=0&&gx<20&&gy>=0&&gy<12;const x=gx*T+T/2,y=gy*T+T/2;
   const r=t?stats(t).range:TYPES[sel].range;g.strokeStyle=ok||t?'#fff':'#f55';g.lineWidth=1;g.beginPath();g.arc(x,y,r,0,7);g.stroke();
   g.fillStyle=ok?'rgba(255,255,255,.2)':'rgba(255,0,0,.2)';g.fillRect(gx*T,gy*T,T,T)}
- if(over){g.fillStyle='rgba(0,0,0,.7)';g.fillRect(0,0,800,480);g.fillStyle='#fff';g.font='40px sans-serif';g.textAlign='center';g.fillText(`GAME OVER  (Wave ${S.wave})`,400,230);g.font='18px sans-serif';g.fillText('「次のウェーブ」ボタンでリトライ',400,270)}}
+ if(over){g.fillStyle='rgba(0,0,0,.7)';g.fillRect(0,0,800,480);g.fillStyle='#fff';g.font='40px sans-serif';g.textAlign='center';g.fillText(won?'🎉 CLEAR! 💎+100':`GAME OVER  (Wave ${S.wave})`,400,230);g.font='18px sans-serif';g.fillText('「次のウェーブ」ボタンでリトライ',400,270)}}
 reset();
 let last=performance.now();
 (function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;if(!over)for(let i=0;i<speed;i++)update(dt);draw();requestAnimationFrame(loop)})(last);
