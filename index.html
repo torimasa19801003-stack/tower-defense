@@ -80,7 +80,7 @@ function draw(){
   const r=t?stats(t).range:TYPES[sel].range;g.strokeStyle=ok||t?'#fff':'#f55';g.lineWidth=1;g.beginPath();g.arc(x,y,r,0,7);g.stroke();
   g.fillStyle=ok?'rgba(255,255,255,.2)':'rgba(255,0,0,.2)';g.fillRect(gx*T,gy*T,T,T)}
  if(over){g.fillStyle='rgba(0,0,0,.7)';g.fillRect(0,0,800,480);g.fillStyle='#fff';g.font='40px sans-serif';g.textAlign='center';g.fillText(`GAME OVER  (Wave ${S.wave})`,400,230);g.font='18px sans-serif';g.fillText('「次のウェーブ」ボタンでリトライ',400,270)}}
+reset();
 let last=performance.now();
 (function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;if(!over)for(let i=0;i<speed;i++)update(dt);draw();requestAnimationFrame(loop)})(last);
-reset();
 </script></body></html>
